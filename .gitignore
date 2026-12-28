@@ -1,0 +1,13 @@
+node_modules/
+dist/
+web-dist/
+desktop/dist/
+desktop/release/
+mobile/www/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+.env
+*.log
+*.tsbuildinfo

@@ -1,0 +1,20 @@
+{
+  "name": "app-hermes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hermes multi-platform wrapper (Linux AppImage, Windows .exe, Android .apk)",
+  "type": "module",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "test": "vitest run",
+    "build:desktop": "npm --prefix desktop run build",
+    "dev:desktop": "npm run prepare:web && npm --prefix desktop run dev",
+    "pack:linux": "npm run prepare:web && npm --prefix desktop run pack:linux",
+    "pack:win": "npm run prepare:web && npm --prefix desktop run pack:win",
+    "sync:android": "npm run prepare:web && npm --prefix mobile run sync:android",
+    "build:android:debug": "npm run sync:android && npm --prefix mobile run build:debug"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,28 @@
+appId: com.elysiumtech.hermes
+productName: Hermes
+copyright: Copyright © 2026 Elysium-tech
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: ../web-dist
+    to: web-dist
+linux:
+  target:
+    - AppImage
+  category: Network;InstantMessaging
+  icon: build/icon.png
+  synopsis: Hermes communication client
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
