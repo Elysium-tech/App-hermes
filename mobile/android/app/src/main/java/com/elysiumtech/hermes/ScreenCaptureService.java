@@ -36,6 +36,7 @@ public class ScreenCaptureService extends Service {
       startForeground(NOTIFICATION_ID, notification);
     }
 
+    ScreenSharePlugin.onForegroundServiceStarted();
     return START_NOT_STICKY;
   }
 

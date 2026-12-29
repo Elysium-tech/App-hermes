@@ -24,12 +24,15 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 
 @CapacitorPlugin(name = "ScreenShare")
 public class ScreenSharePlugin extends Plugin {
   private static final int MAX_DIMENSION = 720;
   private static final long MIN_FRAME_INTERVAL_MS = 66L; // ~15 fps
+
+  private static WeakReference<ScreenSharePlugin> activeInstance = new WeakReference<>(null);
 
   private MediaProjection mediaProjection;
   private VirtualDisplay virtualDisplay;
@@ -39,6 +42,23 @@ public class ScreenSharePlugin extends Plugin {
   private volatile long lastFrameAtMs = 0L;
   private int captureWidth = 720;
   private int captureHeight = 1280;
+
+  private PluginCall pendingCall;
+  private int pendingResultCode;
+  private Intent pendingResultData;
+
+  @Override
+  public void load() {
+    super.load();
+    activeInstance = new WeakReference<>(this);
+  }
+
+  public static void onForegroundServiceStarted() {
+    ScreenSharePlugin instance = activeInstance.get();
+    if (instance != null) {
+      instance.beginProjectionAfterForeground();
+    }
+  }
 
   @PluginMethod
   public void startCapture(PluginCall call) {
@@ -66,6 +86,10 @@ public class ScreenSharePlugin extends Plugin {
     }
 
     cleanupCapture();
+    activeInstance = new WeakReference<>(this);
+    pendingCall = call;
+    pendingResultCode = result.getResultCode();
+    pendingResultData = result.getData();
 
     Context context = getContext();
     Intent serviceIntent = new Intent(context, ScreenCaptureService.class);
@@ -74,10 +98,24 @@ public class ScreenSharePlugin extends Plugin {
     } else {
       context.startService(serviceIntent);
     }
+  }
 
+  private void beginProjectionAfterForeground() {
+    PluginCall call = pendingCall;
+    Intent resultData = pendingResultData;
+    int resultCode = pendingResultCode;
+    pendingCall = null;
+    pendingResultData = null;
+
+    if (call == null || resultData == null) {
+      return;
+    }
+
+    Context context = getContext();
     MediaProjectionManager manager = (MediaProjectionManager)
         context.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
     if (manager == null) {
+      cleanupCapture();
       call.reject("MediaProjectionManager indisponível.");
       return;
     }
@@ -95,7 +133,7 @@ public class ScreenSharePlugin extends Plugin {
     captureHandler = new Handler(captureThread.getLooper());
 
     try {
-      mediaProjection = manager.getMediaProjection(result.getResultCode(), result.getData());
+      mediaProjection = manager.getMediaProjection(resultCode, resultData);
       if (mediaProjection == null) {
         cleanupCapture();
         call.reject("Falha ao iniciar MediaProjection.");
@@ -111,7 +149,7 @@ public class ScreenSharePlugin extends Plugin {
       }, captureHandler);
 
       imageReader = ImageReader.newInstance(captureWidth, captureHeight, PixelFormat.RGBA_8888, 2);
-      imageReader.setOnImageAvailableListener(reader -> processLatestFrame(reader), captureHandler);
+      imageReader.setOnImageAvailableListener(this::processLatestFrame, captureHandler);
 
       virtualDisplay = mediaProjection.createVirtualDisplay(
           "HermesScreenShare",
