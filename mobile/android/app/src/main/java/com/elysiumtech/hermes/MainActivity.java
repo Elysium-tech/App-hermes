@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     SplashScreen.installSplashScreen(this);
+    registerPlugin(ScreenSharePlugin.class);
     super.onCreate(savedInstanceState);
 
     configureSafeAreaAndSystemBars();

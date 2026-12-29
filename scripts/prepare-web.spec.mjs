@@ -34,10 +34,11 @@ describe('resolveBuildUrls', () => {
 })
 
 describe('injectNativeLoginRedirect', () => {
-  it('injeta script no <head> redirecionando / para /login de forma idempotente', () => {
+  it('injeta redirect de / para /login e polyfill getDisplayMedia de forma idempotente', () => {
     const html = '<!doctype html><html><head><title>Hermes</title></head><body></body></html>'
     const once = injectNativeLoginRedirect(html)
     expect(once).toContain("history.replaceState(null, '', '/login')")
+    expect(once).toContain('md.getDisplayMedia')
     expect(injectNativeLoginRedirect(once)).toBe(once)
   })
 })

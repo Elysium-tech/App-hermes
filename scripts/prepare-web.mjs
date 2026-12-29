@@ -59,16 +59,91 @@ const NATIVE_ENTRY_REDIRECT_SCRIPT = `<script>
   })()
 </script>`
 
+const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
+  ;(() => {
+    const cap = window.Capacitor
+    if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) {
+      return
+    }
+    const md = navigator.mediaDevices
+    if (!md || typeof md.getDisplayMedia === 'function') {
+      return
+    }
+    md.getDisplayMedia = async () => {
+      const plugin = window.Capacitor?.Plugins?.ScreenShare
+      if (!plugin) {
+        throw new DOMException('ScreenShare plugin unavailable', 'NotSupportedError')
+      }
+      let size
+      try {
+        size = await plugin.startCapture()
+      } catch (err) {
+        throw new DOMException(String(err?.message || err || 'Permission denied'), 'NotAllowedError')
+      }
+
+      const canvas = document.createElement('canvas')
+      canvas.width = size?.width || 720
+      canvas.height = size?.height || 1280
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = '#121212'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+      }
+
+      const stream = canvas.captureStream(15)
+      let stopped = false
+      const img = new Image()
+      img.onload = () => {
+        if (!stopped && ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        }
+      }
+
+      const frameHandle = await plugin.addListener('frame', (payload) => {
+        if (!stopped && payload?.dataUrl) {
+          img.src = payload.dataUrl
+        }
+      })
+
+      const cleanup = () => {
+        if (stopped) return
+        stopped = true
+        void frameHandle?.remove?.()
+        void stopHandle?.remove?.()
+        void plugin.stopCapture().catch(() => {})
+      }
+
+      const stopHandle = await plugin.addListener('stopped', () => {
+        stream.getTracks().forEach((t) => t.stop())
+      })
+
+      stream.getTracks().forEach((track) => {
+        const originalStop = track.stop.bind(track)
+        track.stop = () => {
+          cleanup()
+          originalStop()
+        }
+      })
+
+      return stream
+    }
+  })()
+</script>`
+
 /**
- * Injects a small boot script into index.html for native wrappers so the app
- * always opens on /login (or /servers when authenticated) and never falls back
- * to the marketing landing page (/).
+ * Injects native wrapper adjustments into index.html:
+ * 1) Always open on /login (or /servers when authenticated) instead of landing page (/).
+ * 2) Polyfill navigator.mediaDevices.getDisplayMedia on Capacitor Android using ScreenShare plugin.
  */
 export function injectNativeLoginRedirect(html) {
-  if (html.includes('history.replaceState(null, \'\', \'/login\')')) {
-    return html
+  let result = html
+  if (!result.includes("history.replaceState(null, '', '/login')")) {
+    result = result.replace('<head>', `<head>\n    ${NATIVE_ENTRY_REDIRECT_SCRIPT}`)
   }
-  return html.replace('<head>', `<head>\n    ${NATIVE_ENTRY_REDIRECT_SCRIPT}`)
+  if (!result.includes('ScreenShare plugin unavailable')) {
+    result = result.replace('</body>', `    ${ANDROID_DISPLAY_MEDIA_POLYFILL}\n  </body>`)
+  }
+  return result
 }
 
 function run(command, cwd, env = process.env) {
