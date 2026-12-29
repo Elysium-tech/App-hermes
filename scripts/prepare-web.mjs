@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +25,50 @@ export function resolveBuildUrls(env = process.env) {
   const apiUrl = env.VITE_API_URL || fallbackUrl
   const socketUrl = env.VITE_SOCKET_URL || apiUrl
   return { target, apiUrl, socketUrl }
+}
+
+const NATIVE_ENTRY_REDIRECT_SCRIPT = `<script>
+  ;(() => {
+    const isLanding = (url) => {
+      try {
+        return new URL(String(url ?? ''), location.origin).pathname === '/'
+      } catch {
+        return false
+      }
+    }
+    if (location.pathname === '/') {
+      history.replaceState(null, '', '/login')
+    }
+    const wrapHistory = (method) => {
+      const original = history[method].bind(history)
+      history[method] = (state, title, url) => {
+        if (url && isLanding(url)) {
+          location.replace('/login')
+          return
+        }
+        return original(state, title, url)
+      }
+    }
+    wrapHistory('pushState')
+    wrapHistory('replaceState')
+    window.addEventListener('popstate', () => {
+      if (location.pathname === '/') {
+        location.replace('/login')
+      }
+    })
+  })()
+</script>`
+
+/**
+ * Injects a small boot script into index.html for native wrappers so the app
+ * always opens on /login (or /servers when authenticated) and never falls back
+ * to the marketing landing page (/).
+ */
+export function injectNativeLoginRedirect(html) {
+  if (html.includes('history.replaceState(null, \'\', \'/login\')')) {
+    return html
+  }
+  return html.replace('<head>', `<head>\n    ${NATIVE_ENTRY_REDIRECT_SCRIPT}`)
 }
 
 function run(command, cwd, env = process.env) {
@@ -57,9 +101,12 @@ export function prepareWeb() {
   mkdirSync(WEB_DIST_DIR, { recursive: true })
   cpSync(frontendDist, WEB_DIST_DIR, { recursive: true })
 
+  const webIndex = path.join(WEB_DIST_DIR, 'index.html')
+  writeFileSync(webIndex, injectNativeLoginRedirect(readFileSync(webIndex, 'utf8')))
+
   rmSync(MOBILE_WWW_DIR, { recursive: true, force: true })
   mkdirSync(MOBILE_WWW_DIR, { recursive: true })
-  cpSync(frontendDist, MOBILE_WWW_DIR, { recursive: true })
+  cpSync(WEB_DIST_DIR, MOBILE_WWW_DIR, { recursive: true })
 
   console.log(`[prepare-web] Bundle copiado para ${WEB_DIST_DIR} e ${MOBILE_WWW_DIR}`)
 }

@@ -6,6 +6,8 @@ directories:
   buildResources: build
 files:
   - dist/**/*
+  - build/icon.png
+  - build/icon.svg
   - package.json
 extraResources:
   - from: ../web-dist

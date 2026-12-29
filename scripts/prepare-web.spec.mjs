@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ENV_URLS, resolveBuildUrls } from './prepare-web.mjs'
+import { ENV_URLS, injectNativeLoginRedirect, resolveBuildUrls } from './prepare-web.mjs'
 
 describe('resolveBuildUrls', () => {
   it('usa prod por padrão quando HERMES_ENV não é informado', () => {
@@ -30,5 +30,14 @@ describe('resolveBuildUrls', () => {
       apiUrl: 'https://custom-api.test',
       socketUrl: 'https://custom-ws.test',
     })
+  })
+})
+
+describe('injectNativeLoginRedirect', () => {
+  it('injeta script no <head> redirecionando / para /login de forma idempotente', () => {
+    const html = '<!doctype html><html><head><title>Hermes</title></head><body></body></html>'
+    const once = injectNativeLoginRedirect(html)
+    expect(once).toContain("history.replaceState(null, '', '/login')")
+    expect(injectNativeLoginRedirect(once)).toBe(once)
   })
 })

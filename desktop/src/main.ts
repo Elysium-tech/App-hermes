@@ -100,7 +100,7 @@ function createMainWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
-  void win.loadURL(`${APP_ORIGIN}/`)
+  void win.loadURL(`${APP_ORIGIN}/login`)
   return win
 }
 
