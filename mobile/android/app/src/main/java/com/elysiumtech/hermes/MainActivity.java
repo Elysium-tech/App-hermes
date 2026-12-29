@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.PermissionRequest;
+import android.webkit.WebSettings;
+import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -23,6 +25,8 @@ public class MainActivity extends BridgeActivity {
   private static final int MEDIA_PERMISSION_REQUEST_CODE = 1001;
   private static final int HERMES_SURFACE_COLOR = Color.parseColor("#121212");
 
+  private PermissionRequest pendingWebPermissionRequest;
+
   @Override
   public void onCreate(Bundle savedInstanceState) {
     SplashScreen.installSplashScreen(this);
@@ -30,18 +34,74 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(savedInstanceState);
 
     configureSafeAreaAndSystemBars();
+    ensureRuntimeMediaPermissions();
 
     if (bridge != null && bridge.getWebView() != null) {
+      WebSettings settings = bridge.getWebView().getSettings();
+      settings.setMediaPlaybackRequiresUserGesture(false);
+
       bridge.getWebView().setWebChromeClient(new BridgeWebChromeClient(bridge) {
         @Override
         public void onPermissionRequest(final PermissionRequest request) {
-          runOnUiThread(() -> {
-            ensureRuntimeMediaPermissions();
-            request.grant(request.getResources());
-          });
+          runOnUiThread(() -> handleWebPermissionRequest(request));
         }
       });
     }
+  }
+
+  private void handleWebPermissionRequest(PermissionRequest request) {
+    List<String> needed = getMissingPermissionsFor(request.getResources());
+    if (needed.isEmpty()) {
+      request.grant(request.getResources());
+      return;
+    }
+
+    if (pendingWebPermissionRequest != null) {
+      pendingWebPermissionRequest.deny();
+    }
+    pendingWebPermissionRequest = request;
+    ActivityCompat.requestPermissions(
+        this,
+        needed.toArray(new String[0]),
+        MEDIA_PERMISSION_REQUEST_CODE
+    );
+  }
+
+  @Override
+  public void onRequestPermissionsResult(
+      int requestCode,
+      @NonNull String[] permissions,
+      @NonNull int[] grantResults
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode == MEDIA_PERMISSION_REQUEST_CODE && pendingWebPermissionRequest != null) {
+      PermissionRequest request = pendingWebPermissionRequest;
+      pendingWebPermissionRequest = null;
+      if (getMissingPermissionsFor(request.getResources()).isEmpty()) {
+        request.grant(request.getResources());
+      } else {
+        request.deny();
+      }
+    }
+  }
+
+  private List<String> getMissingPermissionsFor(String[] resources) {
+    List<String> missing = new ArrayList<>();
+    for (String res : resources) {
+      if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)
+          && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+              != PackageManager.PERMISSION_GRANTED
+          && !missing.contains(Manifest.permission.RECORD_AUDIO)) {
+        missing.add(Manifest.permission.RECORD_AUDIO);
+      }
+      if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)
+          && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+              != PackageManager.PERMISSION_GRANTED
+          && !missing.contains(Manifest.permission.CAMERA)) {
+        missing.add(Manifest.permission.CAMERA);
+      }
+    }
+    return missing;
   }
 
   private void configureSafeAreaAndSystemBars() {
