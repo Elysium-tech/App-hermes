@@ -85,7 +85,7 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
       canvas.width = size?.width || 720
       canvas.height = size?.height || 1280
       canvas.style.cssText =
-        'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;'
+        'position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.05;pointer-events:none;z-index:9999;'
       document.body.appendChild(canvas)
 
       const ctx = canvas.getContext('2d')
@@ -95,13 +95,18 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
       }
 
       const stream = canvas.captureStream(15)
+      const videoTrack = stream.getVideoTracks()[0]
       let stopped = false
       let hasImage = false
       const img = new Image()
       img.onload = () => {
-        hasImage = true
+        if (!hasImage) {
+          hasImage = true
+          console.info('[HermesScreenShare] first frame drawn', canvas.width, canvas.height)
+        }
         if (!stopped && ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          videoTrack?.requestFrame?.()
         }
       }
 
@@ -110,6 +115,7 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
         if (stopped || !ctx) return
         if (hasImage) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          videoTrack?.requestFrame?.()
         }
       }, 100)
 

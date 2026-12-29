@@ -190,17 +190,20 @@ public class ScreenSharePlugin extends Plugin {
         return;
       }
       ByteBuffer buffer = planes[0].getBuffer();
+      buffer.rewind();
       int pixelStride = planes[0].getPixelStride();
       int rowStride = planes[0].getRowStride();
       int rowPadding = rowStride - pixelStride * captureWidth;
 
       Bitmap fullBitmap = Bitmap.createBitmap(
-          captureWidth + rowPadding / pixelStride,
+          captureWidth + Math.max(0, rowPadding / pixelStride),
           captureHeight,
           Bitmap.Config.ARGB_8888
       );
       fullBitmap.copyPixelsFromBuffer(buffer);
-      Bitmap cropped = Bitmap.createBitmap(fullBitmap, 0, 0, captureWidth, captureHeight);
+      Bitmap cropped = rowPadding > 0
+          ? Bitmap.createBitmap(fullBitmap, 0, 0, captureWidth, captureHeight)
+          : fullBitmap;
       if (cropped != fullBitmap) {
         fullBitmap.recycle();
       }
