@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, nativeImage, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, Menu, nativeImage, net, protocol, session, shell } from 'electron'
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -93,6 +93,8 @@ function createMainWindow(): BrowserWindow {
     },
   })
 
+  win.removeMenu()
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) {
       void shell.openExternal(url)
@@ -105,6 +107,7 @@ function createMainWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null)
   const webDistDir = resolveWebDistDir()
 
   protocol.handle(APP_SCHEME, (request) => {
