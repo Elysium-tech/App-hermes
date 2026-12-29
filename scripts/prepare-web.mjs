@@ -131,13 +131,54 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
         }
       })
 
+      // Áudio interno do celular (AudioPlaybackCapture, Android 10+): PCM16 mono 16 kHz -> MediaStreamTrack.
+      let audioCtx = null
+      let audioHandle = null
+      if (size?.audio) {
+        try {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext
+          audioCtx = new AudioCtor({ sampleRate: 16000 })
+          const dest = audioCtx.createMediaStreamDestination()
+          let playHead = 0
+          audioHandle = await plugin.addListener('audio', (payload) => {
+            if (stopped || !audioCtx || !payload?.pcmBase64) return
+            const bin = atob(payload.pcmBase64)
+            const samples = bin.length >> 1
+            if (!samples) return
+            const buffer = audioCtx.createBuffer(1, samples, 16000)
+            const channel = buffer.getChannelData(0)
+            for (let i = 0; i < samples; i++) {
+              let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8)
+              if (v & 0x8000) v -= 0x10000
+              channel[i] = v / 32768
+            }
+            const node = audioCtx.createBufferSource()
+            node.buffer = buffer
+            node.connect(dest)
+            const now = audioCtx.currentTime
+            playHead = Math.max(playHead, now + 0.05)
+            node.start(playHead)
+            playHead += buffer.duration
+          })
+          void audioCtx.resume?.()
+          const audioTrack = dest.stream.getAudioTracks()[0]
+          if (audioTrack) {
+            stream.addTrack(audioTrack)
+          }
+        } catch (err) {
+          console.warn('[HermesScreenShare] audio capture unavailable', err)
+        }
+      }
+
       const cleanup = () => {
         if (stopped) return
         stopped = true
         clearInterval(pumpTimer)
         canvas.remove()
         void frameHandle?.remove?.()
+        void audioHandle?.remove?.()
         void stopHandle?.remove?.()
+        void audioCtx?.close?.()
         void plugin.stopCapture().catch(() => {})
       }
 
