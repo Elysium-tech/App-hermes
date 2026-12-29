@@ -12,6 +12,10 @@ files:
 extraResources:
   - from: ../web-dist
     to: web-dist
+protocols:
+  - name: Hermes
+    schemes:
+      - hermes
 linux:
   target:
     - AppImage
@@ -22,6 +26,7 @@ linux:
     entry:
       Name: Hermes
       StartupWMClass: hermes
+      MimeType: x-scheme-handler/hermes;
   synopsis: Hermes communication client
 win:
   target:

@@ -1,8 +1,10 @@
 package com.elysiumtech.hermes;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.PermissionRequest;
@@ -46,6 +48,47 @@ public class MainActivity extends BridgeActivity {
           runOnUiThread(() -> handleWebPermissionRequest(request));
         }
       });
+
+      handleInviteIntent(getIntent());
+    }
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    handleInviteIntent(intent);
+  }
+
+  private void handleInviteIntent(Intent intent) {
+    if (intent == null || bridge == null || bridge.getWebView() == null) {
+      return;
+    }
+    Uri data = intent.getData();
+    if (data == null) {
+      return;
+    }
+    String route = null;
+    if ("hermes".equals(data.getScheme()) && "invite".equals(data.getHost())) {
+      String path = data.getPath();
+      if (path != null && path.length() > 1) {
+        route = "/invite" + path;
+      }
+    } else if (("https".equals(data.getScheme()) || "http".equals(data.getScheme()))
+        && data.getPath() != null
+        && data.getPath().startsWith("/invite/")) {
+      route = data.getPath();
+    }
+
+    if (route != null) {
+      final String targetRoute = route;
+      bridge.getWebView().postDelayed(() ->
+          bridge.getWebView().evaluateJavascript(
+              "window.location.assign(" + org.json.JSONObject.quote(targetRoute) + ")",
+              null
+          ),
+          350
+      );
     }
   }
 

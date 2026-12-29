@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,16 +15,22 @@ export const ENV_URLS = {
   local: 'http://localhost:3000',
 }
 
+export const PUBLIC_WEB_URLS = {
+  prod: 'https://hermes.elysiummcz.qd.je',
+  homolog: 'https://homolog.hermes.elysiummcz.qd.je',
+  local: 'http://localhost:5173',
+}
+
 /**
- * Resolve API and Socket.IO URLs for the target environment.
- * Explicit `VITE_API_URL` / `VITE_SOCKET_URL` override `HERMES_ENV`.
+ * Resolve API, Socket.IO, and public web URLs for the target environment.
  */
 export function resolveBuildUrls(env = process.env) {
   const target = env.HERMES_ENV && env.HERMES_ENV in ENV_URLS ? env.HERMES_ENV : 'prod'
   const fallbackUrl = ENV_URLS[target]
   const apiUrl = env.VITE_API_URL || fallbackUrl
   const socketUrl = env.VITE_SOCKET_URL || apiUrl
-  return { target, apiUrl, socketUrl }
+  const publicUrl = env.VITE_PUBLIC_URL || PUBLIC_WEB_URLS[target]
+  return { target, apiUrl, socketUrl, publicUrl }
 }
 
 const NATIVE_ENTRY_REDIRECT_SCRIPT = `<script>
@@ -168,6 +174,10 @@ export function injectNativeLoginRedirect(html) {
   return result
 }
 
+export function rewriteInviteOriginInJs(jsContent, publicUrl) {
+  return jsContent.replaceAll('window.location.origin}/invite/', `${JSON.stringify(publicUrl)}}/invite/`)
+}
+
 function run(command, cwd, env = process.env) {
   execSync(command, { cwd, env, stdio: 'inherit' })
 }
@@ -179,8 +189,8 @@ export function prepareWeb() {
     )
   }
 
-  const { target, apiUrl, socketUrl } = resolveBuildUrls()
-  console.log(`[prepare-web] Ambiente: ${target} | API: ${apiUrl} | Socket: ${socketUrl}`)
+  const { target, apiUrl, socketUrl, publicUrl } = resolveBuildUrls()
+  console.log(`[prepare-web] Ambiente: ${target} | API: ${apiUrl} | Socket: ${socketUrl} | Public: ${publicUrl}`)
 
   if (!existsSync(path.join(FRONTEND_DIR, 'node_modules'))) {
     console.log('[prepare-web] Instalando dependências do frontend...')
@@ -200,6 +210,20 @@ export function prepareWeb() {
 
   const webIndex = path.join(WEB_DIST_DIR, 'index.html')
   writeFileSync(webIndex, injectNativeLoginRedirect(readFileSync(webIndex, 'utf8')))
+
+  const assetsDir = path.join(WEB_DIST_DIR, 'assets')
+  if (existsSync(assetsDir)) {
+    for (const entry of readdirSync(assetsDir)) {
+      if (entry.endsWith('.js')) {
+        const assetPath = path.join(assetsDir, entry)
+        const original = readFileSync(assetPath, 'utf8')
+        const updated = rewriteInviteOriginInJs(original, publicUrl)
+        if (updated !== original) {
+          writeFileSync(assetPath, updated)
+        }
+      }
+    }
+  }
 
   rmSync(MOBILE_WWW_DIR, { recursive: true, force: true })
   mkdirSync(MOBILE_WWW_DIR, { recursive: true })
