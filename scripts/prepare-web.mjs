@@ -84,6 +84,10 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
       const canvas = document.createElement('canvas')
       canvas.width = size?.width || 720
       canvas.height = size?.height || 1280
+      canvas.style.cssText =
+        'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;'
+      document.body.appendChild(canvas)
+
       const ctx = canvas.getContext('2d')
       if (ctx) {
         ctx.fillStyle = '#121212'
@@ -92,12 +96,22 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
 
       const stream = canvas.captureStream(15)
       let stopped = false
+      let hasImage = false
       const img = new Image()
       img.onload = () => {
+        hasImage = true
         if (!stopped && ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
         }
       }
+
+      // Garante que o CanvasCaptureMediaStreamTrack receba frames contínuos no Android WebView.
+      const pumpTimer = setInterval(() => {
+        if (stopped || !ctx) return
+        if (hasImage) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        }
+      }, 100)
 
       const frameHandle = await plugin.addListener('frame', (payload) => {
         if (!stopped && payload?.dataUrl) {
@@ -108,6 +122,8 @@ const ANDROID_DISPLAY_MEDIA_POLYFILL = `<script>
       const cleanup = () => {
         if (stopped) return
         stopped = true
+        clearInterval(pumpTimer)
+        canvas.remove()
         void frameHandle?.remove?.()
         void stopHandle?.remove?.()
         void plugin.stopCapture().catch(() => {})
