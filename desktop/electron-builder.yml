@@ -6,15 +6,27 @@ directories:
   buildResources: build
 files:
   - dist/**/*
+  - build/icon.png
+  - build/icon.svg
   - package.json
 extraResources:
   - from: ../web-dist
     to: web-dist
+protocols:
+  - name: Hermes
+    schemes:
+      - hermes
 linux:
   target:
     - AppImage
+  executableName: hermes
   category: Network;InstantMessaging
-  icon: build/icon.png
+  icon: build/icon.svg
+  desktop:
+    entry:
+      Name: Hermes
+      StartupWMClass: hermes
+      MimeType: x-scheme-handler/hermes;
   synopsis: Hermes communication client
 win:
   target:
