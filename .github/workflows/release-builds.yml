@@ -101,7 +101,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - name: Aceitar licenças do Android SDK (SDK já vem pré-instalado no runner)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: actions/download-artifact@v4
         with:
           name: hermes-web-dist
