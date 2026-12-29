@@ -13,8 +13,13 @@ extraResources:
 linux:
   target:
     - AppImage
+  executableName: hermes
   category: Network;InstantMessaging
-  icon: build/icon.png
+  icon: build/icon.svg
+  desktop:
+    entry:
+      Name: Hermes
+      StartupWMClass: hermes
   synopsis: Hermes communication client
 win:
   target:

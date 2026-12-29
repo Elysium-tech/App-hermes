@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, nativeImage, net, protocol, session, shell } from 'electron'
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -6,6 +6,12 @@ import { pathToFileURL } from 'node:url'
 const APP_SCHEME = 'app'
 const APP_HOST = 'hermes'
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`
+
+app.setName('Hermes')
+if (process.platform === 'linux') {
+  // Usa Wayland nativo no Fedora/GNOME quando disponível, evitando o ícone genérico do X11/XWayland.
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto')
+}
 
 // Deve ser registrado antes do evento 'ready' para habilitar localStorage, Fetch e WebRTC.
 protocol.registerSchemesAsPrivileged([
@@ -69,6 +75,7 @@ function configurePermissions(): void {
 }
 
 function createMainWindow(): BrowserWindow {
+  const iconPath = path.resolve(__dirname, '../build/icon.png')
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -77,7 +84,7 @@ function createMainWindow(): BrowserWindow {
     title: 'Hermes',
     autoHideMenuBar: true,
     backgroundColor: '#0f1115',
-    icon: path.resolve(__dirname, '../build/icon.png'),
+    icon: nativeImage.createFromPath(iconPath),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
