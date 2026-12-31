@@ -1,11 +1,14 @@
 package com.elysiumtech.hermes;
 
 import android.Manifest;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Rational;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
@@ -24,15 +27,40 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+  public static final String EXTRA_NOTIFICATION_ROUTE = "notification_route";
   private static final int MEDIA_PERMISSION_REQUEST_CODE = 1001;
   private static final int HERMES_SURFACE_COLOR = Color.parseColor("#121212");
 
+  private static volatile boolean callActive = false;
   private PermissionRequest pendingWebPermissionRequest;
+
+  public static void setCallActive(boolean active) {
+    callActive = active;
+  }
+
+  public void enterCallPipMode() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+      PictureInPictureParams params = new PictureInPictureParams.Builder()
+          .setAspectRatio(new Rational(9, 16))
+          .build();
+      enterPictureInPictureMode(params);
+    }
+  }
+
+  @Override
+  protected void onUserLeaveHint() {
+    super.onUserLeaveHint();
+    if (callActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      enterCallPipMode();
+    }
+  }
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
     SplashScreen.installSplashScreen(this);
     registerPlugin(ScreenSharePlugin.class);
+    registerPlugin(HermesNotificationsPlugin.class);
     super.onCreate(savedInstanceState);
 
     configureSafeAreaAndSystemBars();
@@ -50,6 +78,7 @@ public class MainActivity extends BridgeActivity {
       });
 
       handleInviteIntent(getIntent());
+      handleNotificationIntent(getIntent());
     }
   }
 
@@ -58,6 +87,27 @@ public class MainActivity extends BridgeActivity {
     super.onNewIntent(intent);
     setIntent(intent);
     handleInviteIntent(intent);
+    handleNotificationIntent(intent);
+  }
+
+  private void handleNotificationIntent(Intent intent) {
+    if (intent == null) {
+      return;
+    }
+    String route = intent.getStringExtra(EXTRA_NOTIFICATION_ROUTE);
+    if (route == null || route.isEmpty()) {
+      return;
+    }
+    HermesNotificationsPlugin.dispatchNotificationRoute(route);
+    if (bridge != null && bridge.getWebView() != null) {
+      bridge.getWebView().postDelayed(() ->
+          bridge.getWebView().evaluateJavascript(
+              "window.location.assign(" + org.json.JSONObject.quote(route) + ")",
+              null
+          ),
+          300
+      );
+    }
   }
 
   private void handleInviteIntent(Intent intent) {
