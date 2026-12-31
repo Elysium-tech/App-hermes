@@ -1,14 +1,25 @@
 apply plugin: 'com.android.application'
 
+def isHomolog = (project.findProperty('hermesEnv') ?: System.getenv('HERMES_ENV') ?: 'prod') == 'homolog'
+def resolvedVersionCode = (project.findProperty('versionCode') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+def resolvedVersionName = (project.findProperty('versionName') ?: System.getenv('HERMES_VERSION') ?: '1.0.0').toString()
+def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def hasReleaseSigning = releaseKeystorePath && file(releaseKeystorePath).exists()
+
 android {
     namespace "com.elysiumtech.hermes"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.elysiumtech.hermes"
+        applicationId isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
+        setProperty("archivesBaseName", isHomolog ? "hermes-homolog" : "hermes")
+        resValue "string", "app_name", isHomolog ? "Hermes Homolog" : "Hermes"
+        resValue "string", "title_activity_main", isHomolog ? "Hermes Homolog" : "Hermes"
+        resValue "string", "package_name", isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
+        resValue "string", "custom_url_scheme", isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +27,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

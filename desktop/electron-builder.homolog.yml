@@ -1,0 +1,40 @@
+appId: com.elysiumtech.hermes.homolog
+productName: Hermes Homolog
+copyright: Copyright © 2026 Elysium-tech
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - build/icon.png
+  - build/icon.svg
+  - package.json
+extraResources:
+  - from: ../web-dist
+    to: web-dist
+protocols:
+  - name: Hermes Homolog
+    schemes:
+      - hermes-homolog
+linux:
+  target:
+    - AppImage
+  executableName: hermes-homolog
+  category: Network;InstantMessaging
+  icon: build/icon.svg
+  desktop:
+    entry:
+      Name: Hermes Homolog
+      StartupWMClass: hermes-homolog
+      MimeType: x-scheme-handler/hermes-homolog;
+  synopsis: Hermes Homolog communication client
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

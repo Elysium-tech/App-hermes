@@ -69,7 +69,13 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
-      - run: npm --prefix desktop run pack:linux
+      - name: Empacotar Linux AppImage
+        run: |
+          if [ "${{ needs.prepare-web.outputs.hermes_env }}" = "homolog" ]; then
+            npm --prefix desktop run pack:linux:homolog
+          else
+            npm --prefix desktop run pack:linux
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-linux-appimage
@@ -88,7 +94,14 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
-      - run: npm --prefix desktop run pack:win
+      - name: Empacotar Windows EXE
+        shell: bash
+        run: |
+          if [ "${{ needs.prepare-web.outputs.hermes_env }}" = "homolog" ]; then
+            npm --prefix desktop run pack:win:homolog
+          else
+            npm --prefix desktop run pack:win
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-windows-exe
@@ -115,14 +128,51 @@ jobs:
       - run: npm --prefix mobile install --no-audit --no-fund
       - run: npm --prefix mobile run sync:android
       - name: Build Android APK (Debug)
+        env:
+          HERMES_ENV: ${{ needs.prepare-web.outputs.hermes_env }}
         run: |
           cd mobile/android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug -PhermesEnv=${{ needs.prepare-web.outputs.hermes_env }}
+      - name: Preparar Keystore de Release (Secrets da Organização)
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hermes-release.jks"
+            chmod 600 "$RUNNER_TEMP/hermes-release.jks"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets de assinatura Android não configurados na organização Elysium-tech; gerando apenas APK debug."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build Android Release Assinado (APK + AAB)
+        if: steps.keystore.outputs.ready == 'true'
+        env:
+          HERMES_ENV: ${{ needs.prepare-web.outputs.hermes_env }}
+          HERMES_VERSION: 0.1.${{ github.run_number }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/hermes-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd mobile/android
+          ./gradlew assembleRelease bundleRelease -PhermesEnv=${{ needs.prepare-web.outputs.hermes_env }}
+      - name: Remover Keystore temporária
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hermes-release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-android-apk
-          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/android/app/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.keystore.outputs.ready == 'true'
+        with:
+          name: hermes-android-aab
+          path: mobile/android/app/build/outputs/bundle/release/*.aab
 
   release:
     needs: [prepare-web, build-linux, build-windows, build-android]
@@ -147,4 +197,5 @@ jobs:
           files: |
             artifacts/hermes-linux-appimage/*.AppImage
             artifacts/hermes-windows-exe/*.exe
-            artifacts/hermes-android-apk/*.apk
+            artifacts/hermes-android-apk/**/*.apk
+            artifacts/hermes-android-aab/*.aab
