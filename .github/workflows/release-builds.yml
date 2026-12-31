@@ -12,11 +12,16 @@ on:
       environment:
         description: Ambiente da API alvo
         required: true
-        default: homolog
+        default: prod
         type: choice
         options:
-          - homolog
           - prod
+          - homolog
+      publish_release:
+        description: Publicar GitHub Release
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   prepare-web:
@@ -120,8 +125,10 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
 
   release:
-    needs: [build-linux, build-windows, build-android]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [prepare-web, build-linux, build-windows, build-android]
+    if: >-
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/homolog' || startsWith(github.ref, 'refs/tags/v')))
+      || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -132,7 +139,10 @@ jobs:
       - name: Publicar GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.1.{0}', github.run_number) }}
+          tag_name: >-
+            ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (needs.prepare-web.outputs.hermes_env == 'homolog' && format('v0.1.{0}-homolog', github.run_number) || format('v0.1.{0}', github.run_number)) }}
+          prerelease: ${{ needs.prepare-web.outputs.hermes_env == 'homolog' }}
+          make_latest: ${{ needs.prepare-web.outputs.hermes_env == 'prod' && 'true' || 'false' }}
           generate_release_notes: true
           files: |
             artifacts/hermes-linux-appimage/*.AppImage
