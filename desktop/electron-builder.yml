@@ -1,6 +1,10 @@
 appId: com.elysiumtech.hermes
 productName: Hermes
 copyright: Copyright © 2026 Elysium-tech
+publish:
+  - provider: github
+    owner: Elysium-tech
+    repo: App-hermes
 directories:
   output: release
   buildResources: build
