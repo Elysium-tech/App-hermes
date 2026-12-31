@@ -49,16 +49,14 @@ public class HermesNotificationsPlugin extends Plugin {
       payload.put("action", action);
       instance.notifyListeners("callAction", payload);
     }
+  }
 
-    if ("enter_pip".equals(action)) {
-      Activity activity = instance != null ? instance.getActivity() : null;
-      if (activity instanceof MainActivity) {
-        MainActivity mainActivity = (MainActivity) activity;
-        Intent openIntent = new Intent(context, MainActivity.class);
-        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        context.startActivity(openIntent);
-        mainActivity.runOnUiThread(mainActivity::enterCallPipMode);
-      }
+  public static void dispatchPipModeChanged(boolean inPip) {
+    HermesNotificationsPlugin instance = activeInstance.get();
+    if (instance != null) {
+      JSObject payload = new JSObject();
+      payload.put("inPip", inPip);
+      instance.notifyListeners("pipModeChanged", payload);
     }
   }
 
@@ -172,21 +170,25 @@ public class HermesNotificationsPlugin extends Plugin {
 
   @PluginMethod
   public void startCallForeground(PluginCall call) {
-    MainActivity.setCallActive(true);
+    boolean micOn = Boolean.TRUE.equals(call.getBoolean("micOn", true));
+    boolean camOn = Boolean.TRUE.equals(call.getBoolean("camOn", false));
+    MainActivity.updateCallPipState(true, micOn, camOn);
     startOrUpdateCallService(call);
     call.resolve();
   }
 
   @PluginMethod
   public void updateCallForeground(PluginCall call) {
-    MainActivity.setCallActive(true);
+    boolean micOn = Boolean.TRUE.equals(call.getBoolean("micOn", true));
+    boolean camOn = Boolean.TRUE.equals(call.getBoolean("camOn", false));
+    MainActivity.updateCallPipState(true, micOn, camOn);
     startOrUpdateCallService(call);
     call.resolve();
   }
 
   @PluginMethod
   public void stopCallForeground(PluginCall call) {
-    MainActivity.setCallActive(false);
+    MainActivity.updateCallPipState(false, false, false);
     Context context = getContext();
     context.stopService(new Intent(context, CallForegroundService.class));
     call.resolve();
