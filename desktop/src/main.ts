@@ -61,7 +61,9 @@ function navigateToDeepLink(route: string): void {
   void mainWindow.loadURL(`${APP_ORIGIN}${route}`)
 }
 
-app.setName('Hermes')
+if (!app.isPackaged) {
+  app.setName('Hermes')
+}
 if (process.platform === 'linux') {
   // Usa Wayland nativo no Fedora/GNOME quando disponível, evitando o ícone genérico do X11/XWayland.
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto')
