@@ -174,11 +174,34 @@ function createMainWindow(): BrowserWindow {
 
   win.removeMenu()
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === 'hermes-pip' || url === '' || url === 'about:blank') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 420,
+          height: 260,
+          minWidth: 280,
+          minHeight: 180,
+          alwaysOnTop: true,
+          autoHideMenuBar: true,
+          title: `${APP_DISPLAY_NAME} — Miniplayer`,
+          backgroundColor: '#0a0a0a',
+          icon: nativeImage.createFromPath(iconPath),
+        },
+      }
+    }
     if (url.startsWith('https://') || url.startsWith('http://')) {
       void shell.openExternal(url)
     }
     return { action: 'deny' }
+  })
+
+  win.webContents.on('did-create-window', (childWin, details) => {
+    if (details.frameName === 'hermes-pip') {
+      childWin.removeMenu()
+      childWin.setAlwaysOnTop(true, 'floating')
+    }
   })
 
   const initialRoute = pendingDeepLinkRoute ?? '/login'
@@ -210,24 +233,28 @@ function showMainWindow(): void {
 }
 
 function createTray(): void {
-  const iconPath = path.resolve(__dirname, '../build/icon.png')
-  const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
-  tray = new Tray(icon)
-  tray.setToolTip(APP_DISPLAY_NAME)
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: `Abrir ${APP_DISPLAY_NAME}`, click: () => showMainWindow() },
-      { type: 'separator' },
-      {
-        label: 'Sair',
-        click: () => {
-          isQuitting = true
-          app.quit()
+  try {
+    const iconPath = path.resolve(__dirname, '../build/icon.png')
+    const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
+    tray = new Tray(icon)
+    tray.setToolTip(APP_DISPLAY_NAME)
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: `Abrir ${APP_DISPLAY_NAME}`, click: () => showMainWindow() },
+        { type: 'separator' },
+        {
+          label: 'Sair',
+          click: () => {
+            isQuitting = true
+            app.quit()
+          },
         },
-      },
-    ]),
-  )
-  tray.on('click', () => showMainWindow())
+      ]),
+    )
+    tray.on('click', () => showMainWindow())
+  } catch {
+    tray = null
+  }
 }
 
 async function resolveNotificationIcon(avatarUrl?: string | null): Promise<Electron.NativeImage> {

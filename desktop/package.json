@@ -8,10 +8,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "npm run build && electron .",
-    "pack:linux": "npm run build && electron-builder --config electron-builder.yml --linux AppImage",
-    "pack:linux:homolog": "npm run build && electron-builder --config electron-builder.homolog.yml --linux AppImage",
-    "pack:win": "npm run build && electron-builder --config electron-builder.yml --win nsis",
-    "pack:win:homolog": "npm run build && electron-builder --config electron-builder.homolog.yml --win nsis"
+    "pack:linux": "npm run build && electron-builder --config electron-builder.yml --linux AppImage --publish never",
+    "pack:linux:homolog": "npm run build && electron-builder --config electron-builder.homolog.yml --linux AppImage --publish never",
+    "pack:win": "npm run build && electron-builder --config electron-builder.yml --win nsis --publish never",
+    "pack:win:homolog": "npm run build && electron-builder --config electron-builder.homolog.yml --win nsis --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",
