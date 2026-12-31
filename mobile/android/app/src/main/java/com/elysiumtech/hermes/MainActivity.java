@@ -1,14 +1,20 @@
 package com.elysiumtech.hermes;
 
 import android.Manifest;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
+import androidx.annotation.RequiresApi;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
@@ -23,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,20 +38,91 @@ public class MainActivity extends BridgeActivity {
   private static final int MEDIA_PERMISSION_REQUEST_CODE = 1001;
   private static final int HERMES_SURFACE_COLOR = Color.parseColor("#121212");
 
+  private static WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
   private static volatile boolean callActive = false;
+  private static volatile boolean callMicOn = true;
+  private static volatile boolean callCamOn = false;
   private PermissionRequest pendingWebPermissionRequest;
 
-  public static void setCallActive(boolean active) {
+  public static void updateCallPipState(boolean active, boolean micOn, boolean camOn) {
     callActive = active;
+    callMicOn = micOn;
+    callCamOn = camOn;
+    MainActivity instance = activeInstance.get();
+    if (instance != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      instance.runOnUiThread(() -> {
+        instance.refreshPipParams();
+        if (!active && instance.isInPictureInPictureMode()) {
+          instance.moveTaskToBack(false);
+        }
+      });
+    }
+  }
+
+  @RequiresApi(api = Build.VERSION_CODES.O)
+  private List<RemoteAction> buildPipRemoteActions() {
+    List<RemoteAction> actions = new ArrayList<>();
+    actions.add(new RemoteAction(
+        Icon.createWithResource(
+            this,
+            callMicOn ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic_on
+        ),
+        callMicOn ? "Desativar microfone" : "Ativar microfone",
+        callMicOn ? "Desativar microfone" : "Ativar microfone",
+        pipActionIntent(CallForegroundService.ACTION_TOGGLE_MIC, 51)
+    ));
+    actions.add(new RemoteAction(
+        Icon.createWithResource(
+            this,
+            callCamOn ? R.drawable.ic_call_cam_off : R.drawable.ic_call_cam_on
+        ),
+        callCamOn ? "Desligar câmera" : "Ligar câmera",
+        callCamOn ? "Desligar câmera" : "Ligar câmera",
+        pipActionIntent(CallForegroundService.ACTION_TOGGLE_CAM, 52)
+    ));
+    actions.add(new RemoteAction(
+        Icon.createWithResource(this, R.drawable.ic_call_end),
+        "Encerrar",
+        "Encerrar chamada",
+        pipActionIntent(CallForegroundService.ACTION_HANGUP, 53)
+    ));
+    return actions;
+  }
+
+  private PendingIntent pipActionIntent(String action, int requestCode) {
+    Intent intent = new Intent(this, CallActionReceiver.class);
+    intent.setAction(action);
+    return PendingIntent.getBroadcast(
+        this,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+    );
+  }
+
+  @RequiresApi(api = Build.VERSION_CODES.O)
+  private PictureInPictureParams buildPipParams() {
+    PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+        .setAspectRatio(new Rational(3, 4))
+        .setActions(buildPipRemoteActions());
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      builder.setAutoEnterEnabled(callActive);
+      builder.setSeamlessResizeEnabled(true);
+    }
+    return builder.build();
+  }
+
+  @RequiresApi(api = Build.VERSION_CODES.O)
+  private void refreshPipParams() {
+    if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+      setPictureInPictureParams(buildPipParams());
+    }
   }
 
   public void enterCallPipMode() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
         && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-      PictureInPictureParams params = new PictureInPictureParams.Builder()
-          .setAspectRatio(new Rational(9, 16))
-          .build();
-      enterPictureInPictureMode(params);
+      enterPictureInPictureMode(buildPipParams());
     }
   }
 
@@ -57,8 +135,18 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override
+  public void onPictureInPictureModeChanged(
+      boolean isInPictureInPictureMode,
+      Configuration newConfig
+  ) {
+    super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+    HermesNotificationsPlugin.dispatchPipModeChanged(isInPictureInPictureMode);
+  }
+
+  @Override
   public void onCreate(Bundle savedInstanceState) {
     SplashScreen.installSplashScreen(this);
+    activeInstance = new WeakReference<>(this);
     registerPlugin(ScreenSharePlugin.class);
     registerPlugin(HermesNotificationsPlugin.class);
     super.onCreate(savedInstanceState);
@@ -74,6 +162,11 @@ public class MainActivity extends BridgeActivity {
         @Override
         public void onPermissionRequest(final PermissionRequest request) {
           runOnUiThread(() -> handleWebPermissionRequest(request));
+        }
+
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+          return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         }
       });
 

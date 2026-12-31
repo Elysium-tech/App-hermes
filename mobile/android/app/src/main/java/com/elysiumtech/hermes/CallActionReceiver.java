@@ -15,8 +15,8 @@ public class CallActionReceiver extends BroadcastReceiver {
       case CallForegroundService.ACTION_TOGGLE_MIC:
         HermesNotificationsPlugin.handleCallAction(context, "toggle_mic");
         break;
-      case CallForegroundService.ACTION_ENTER_PIP:
-        HermesNotificationsPlugin.handleCallAction(context, "enter_pip");
+      case CallForegroundService.ACTION_TOGGLE_CAM:
+        HermesNotificationsPlugin.handleCallAction(context, "toggle_cam");
         break;
       case CallForegroundService.ACTION_HANGUP:
         HermesNotificationsPlugin.handleCallAction(context, "hangup");

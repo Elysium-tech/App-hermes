@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.IBinder;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.Person;
 import androidx.core.content.ContextCompat;
 
 public class CallForegroundService extends Service {
@@ -25,7 +26,7 @@ public class CallForegroundService extends Service {
   public static final String EXTRA_CAM_ON = "camOn";
 
   public static final String ACTION_TOGGLE_MIC = "com.elysiumtech.hermes.CALL_TOGGLE_MIC";
-  public static final String ACTION_ENTER_PIP = "com.elysiumtech.hermes.CALL_ENTER_PIP";
+  public static final String ACTION_TOGGLE_CAM = "com.elysiumtech.hermes.CALL_TOGGLE_CAM";
   public static final String ACTION_HANGUP = "com.elysiumtech.hermes.CALL_HANGUP";
 
   @Override
@@ -79,10 +80,17 @@ public class CallForegroundService extends Service {
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
     );
 
-    String micStatus = micOn ? "Mic ativo" : "Mic mutado";
-    String camStatus = camOn ? " · Câmera ativa" : "";
+    PendingIntent hangupPendingIntent = actionPendingIntent(ACTION_HANGUP, 43);
+
+    String micStatus = micOn ? "Microfone ativado" : "Microfone desativado";
+    String camStatus = camOn ? " · Câmera ativa" : " · Câmera desligada";
     String title = guildName + " · #" + channelName;
     String text = micStatus + camStatus;
+
+    Person callPerson = new Person.Builder()
+        .setName(title)
+        .setImportant(true)
+        .build();
 
     return new NotificationCompat.Builder(this, CHANNEL_ID)
         .setContentTitle(title)
@@ -93,20 +101,16 @@ public class CallForegroundService extends Service {
         .setCategory(NotificationCompat.CATEGORY_CALL)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setContentIntent(openPendingIntent)
+        .setStyle(NotificationCompat.CallStyle.forOngoingCall(callPerson, hangupPendingIntent))
         .addAction(
-            0,
-            micOn ? "Mutar" : "Ativar mic",
+            micOn ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic_on,
+            micOn ? "Desativar microfone" : "Ativar microfone",
             actionPendingIntent(ACTION_TOGGLE_MIC, 41)
         )
         .addAction(
-            0,
-            "PiP",
-            actionPendingIntent(ACTION_ENTER_PIP, 42)
-        )
-        .addAction(
-            0,
-            "Sair",
-            actionPendingIntent(ACTION_HANGUP, 43)
+            camOn ? R.drawable.ic_call_cam_off : R.drawable.ic_call_cam_on,
+            camOn ? "Desl. câmera" : "Ligar câmera",
+            actionPendingIntent(ACTION_TOGGLE_CAM, 42)
         )
         .build();
   }
@@ -141,7 +145,7 @@ public class CallForegroundService extends Service {
           "Chamada em andamento",
           NotificationManager.IMPORTANCE_LOW
       );
-      channel.setDescription("Controles de microfone, PiP e encerramento da chamada");
+      channel.setDescription("Controles de microfone, câmera e encerramento da chamada");
       NotificationManager manager = getSystemService(NotificationManager.class);
       if (manager != null) {
         manager.createNotificationChannel(channel);
