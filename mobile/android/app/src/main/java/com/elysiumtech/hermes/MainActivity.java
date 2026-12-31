@@ -233,6 +233,11 @@ public class MainActivity extends BridgeActivity {
         != PackageManager.PERMISSION_GRANTED) {
       missing.add(Manifest.permission.CAMERA);
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+      missing.add(Manifest.permission.POST_NOTIFICATIONS);
+    }
     if (!missing.isEmpty()) {
       ActivityCompat.requestPermissions(
           this,

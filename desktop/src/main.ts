@@ -158,7 +158,7 @@ function createMainWindow(): BrowserWindow {
     height: 820,
     minWidth: 960,
     minHeight: 620,
-    title: 'Hermes',
+    title: APP_DISPLAY_NAME,
     autoHideMenuBar: true,
     backgroundColor: '#0f1115',
     icon: nativeImage.createFromPath(iconPath),
@@ -195,6 +195,8 @@ function createMainWindow(): BrowserWindow {
   return win
 }
 
+const APP_DISPLAY_NAME = app.isPackaged ? app.getName() : 'Hermes'
+
 function showMainWindow(): void {
   if (!mainWindow) {
     createMainWindow()
@@ -209,10 +211,10 @@ function createTray(): void {
   const iconPath = path.resolve(__dirname, '../build/icon.png')
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
   tray = new Tray(icon)
-  tray.setToolTip('Hermes')
+  tray.setToolTip(APP_DISPLAY_NAME)
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir Hermes', click: () => showMainWindow() },
+      { label: `Abrir ${APP_DISPLAY_NAME}`, click: () => showMainWindow() },
       { type: 'separator' },
       {
         label: 'Sair',

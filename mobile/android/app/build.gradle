@@ -1,14 +1,21 @@
 apply plugin: 'com.android.application'
 
+def isHomolog = (project.findProperty('hermesEnv') ?: System.getenv('HERMES_ENV') ?: 'prod') == 'homolog'
+
 android {
     namespace "com.elysiumtech.hermes"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.elysiumtech.hermes"
+        applicationId isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        setProperty("archivesBaseName", isHomolog ? "hermes-homolog" : "hermes")
+        resValue "string", "app_name", isHomolog ? "Hermes Homolog" : "Hermes"
+        resValue "string", "title_activity_main", isHomolog ? "Hermes Homolog" : "Hermes"
+        resValue "string", "package_name", isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
+        resValue "string", "custom_url_scheme", isHomolog ? "com.elysiumtech.hermes.homolog" : "com.elysiumtech.hermes"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

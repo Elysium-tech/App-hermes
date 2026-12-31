@@ -69,7 +69,13 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
-      - run: npm --prefix desktop run pack:linux
+      - name: Empacotar Linux AppImage
+        run: |
+          if [ "${{ needs.prepare-web.outputs.hermes_env }}" = "homolog" ]; then
+            npm --prefix desktop run pack:linux:homolog
+          else
+            npm --prefix desktop run pack:linux
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-linux-appimage
@@ -88,7 +94,14 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
-      - run: npm --prefix desktop run pack:win
+      - name: Empacotar Windows EXE
+        shell: bash
+        run: |
+          if [ "${{ needs.prepare-web.outputs.hermes_env }}" = "homolog" ]; then
+            npm --prefix desktop run pack:win:homolog
+          else
+            npm --prefix desktop run pack:win
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-windows-exe
@@ -115,10 +128,12 @@ jobs:
       - run: npm --prefix mobile install --no-audit --no-fund
       - run: npm --prefix mobile run sync:android
       - name: Build Android APK (Debug)
+        env:
+          HERMES_ENV: ${{ needs.prepare-web.outputs.hermes_env }}
         run: |
           cd mobile/android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug -PhermesEnv=${{ needs.prepare-web.outputs.hermes_env }}
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-android-apk
