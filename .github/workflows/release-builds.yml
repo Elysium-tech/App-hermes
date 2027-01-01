@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       hermes_env: ${{ steps.env.outputs.hermes_env }}
+      hermes_version: ${{ steps.version.outputs.hermes_version }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +49,11 @@ jobs:
           else
             echo "hermes_env=homolog" >> "$GITHUB_OUTPUT"
           fi
+      - name: Determinar versão da release
+        id: version
+        env:
+          HERMES_ENV: ${{ steps.env.outputs.hermes_env }}
+        run: node scripts/resolve-release-version.mjs >> "$GITHUB_OUTPUT"
       - name: Build Frontend Bundle
         env:
           HERMES_ENV: ${{ steps.env.outputs.hermes_env }}
@@ -69,6 +76,8 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
+      - name: Aplicar versão da release no desktop
+        run: npm --prefix desktop version "${{ needs.prepare-web.outputs.hermes_version }}" --no-git-tag-version --allow-same-version
       - name: Empacotar Linux AppImage
         run: |
           if [ "${{ needs.prepare-web.outputs.hermes_env }}" = "homolog" ]; then
@@ -79,7 +88,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hermes-linux-appimage
-          path: desktop/release/*.AppImage
+          path: |
+            desktop/release/*.AppImage
+            desktop/release/*.zsync
 
   build-windows:
     needs: prepare-web
@@ -94,6 +105,8 @@ jobs:
           name: hermes-web-dist
           path: web-dist/
       - run: npm --prefix desktop install --no-audit --no-fund
+      - name: Aplicar versão da release no desktop
+        run: npm --prefix desktop version "${{ needs.prepare-web.outputs.hermes_version }}" --no-git-tag-version --allow-same-version
       - name: Empacotar Windows EXE
         shell: bash
         run: |
@@ -130,6 +143,7 @@ jobs:
       - name: Build Android APK (Debug)
         env:
           HERMES_ENV: ${{ needs.prepare-web.outputs.hermes_env }}
+          HERMES_VERSION: ${{ needs.prepare-web.outputs.hermes_version }}
         run: |
           cd mobile/android
           chmod +x gradlew
@@ -151,7 +165,7 @@ jobs:
         if: steps.keystore.outputs.ready == 'true'
         env:
           HERMES_ENV: ${{ needs.prepare-web.outputs.hermes_env }}
-          HERMES_VERSION: 0.1.${{ github.run_number }}
+          HERMES_VERSION: ${{ needs.prepare-web.outputs.hermes_version }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/hermes-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -189,13 +203,14 @@ jobs:
       - name: Publicar GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: >-
-            ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (needs.prepare-web.outputs.hermes_env == 'homolog' && format('v0.1.{0}-homolog', github.run_number) || format('v0.1.{0}', github.run_number)) }}
+          tag_name: ${{ needs.prepare-web.outputs.release_tag }}
           prerelease: ${{ needs.prepare-web.outputs.hermes_env == 'homolog' }}
           make_latest: ${{ needs.prepare-web.outputs.hermes_env == 'prod' && 'true' || 'false' }}
           generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             artifacts/hermes-linux-appimage/*.AppImage
+            artifacts/hermes-linux-appimage/*.zsync
             artifacts/hermes-windows-exe/*.exe
             artifacts/hermes-android-apk/**/*.apk
             artifacts/hermes-android-aab/*.aab
